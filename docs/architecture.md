@@ -30,20 +30,22 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep all HTTP calls in the shared API client in `octofit-tracker/frontend/src` using relative `/api` paths (overridable with `VITE_API_BASE_URL`). Components only render data and form state; no business rules (points, ranking, suggestions) live in React.
+- Logic tier decision: Express + TypeScript routes stay thin (parse request, call service, map result to status code). Services in `octofit-tracker/backend/src` own validation and business rules, and return deliberate 4xx errors for invalid input instead of letting Mongoose errors surface as 500s.
+- Data tier decision: Mongoose models in `src/models` define the schemas (User, Team, Activity) and required fields; `src/scripts/seed.ts` provides deterministic users, teams and activities for tests. MongoDB runs on `27017` and is only accessed from the backend.
+- Activity tracking approach: `POST /api/activities` validates `userId` and `teamId` with `mongoose.isValidObjectId` before querying, returns `400` for malformed IDs and `404` when the user or team does not exist, then stores `user`, `team`, `type`, `minutes`, computed `points` and `occurredAt`. `GET /api/activities` lists stored records.
+- Team management approach: `POST /api/teams` returns `400` when `name` is missing, otherwise persists `name`, `mascot` and `members`; `GET /api/teams` returns teams keeping the submitted `name` and `mascot`.
+- Leaderboard approach: Use a MongoDB aggregation that groups activities by team and sums `points`, joins team names, sorts by `totalPoints` descending, and assigns a 1-based `rank` to each entry (`teamName`, `totalPoints`, `rank`).
+- Workout suggestions approach: Look up the user by email (`404` if not found), read the user's goal and recent activities, and return suggestions whose first item has a `focus` matching the goal or most frequent recent activity type, plus a `reason` explaining the choice.
 
 ## Test plan
 
 Record the commands you run and what each failure means.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+Implementation order: data tier → API (activities, teams, leaderboard, workouts) → frontend → builds. Re-run the relevant command after each change and keep MongoDB running (`ps aux | grep mongod`) before data and API tests.
+
+- Data-tier command: `npm run test:data --prefix octofit-tracker/backend` — failures mean models, required fields or seed data do not match the contract.
+- API command: `npm run test:api --prefix octofit-tracker/backend` — failures mean a route/service returns the wrong status code, shape or ordering (e.g. 500 instead of 4xx, missing `points`, wrong `rank`).
+- Frontend command: `npm test --prefix octofit-tracker/frontend` — failures mean components or the API client do not call the expected `/api` paths or render the returned data.
+- Backend build command: `npm run build --prefix octofit-tracker/backend` — failures mean TypeScript type errors in routes, services or models.
+- Frontend build command: `npm run build --prefix octofit-tracker/frontend` — failures mean compile or import errors in the React app.
