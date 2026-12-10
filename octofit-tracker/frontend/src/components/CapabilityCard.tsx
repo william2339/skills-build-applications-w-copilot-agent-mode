@@ -1,43 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { getJson } from '../api/client.js';
+import type { ReactNode } from 'react';
 
 type Props = {
   title: string;
   description: string;
-  endpoint: string;
-  dataKey: string;
   emptyText: string;
+  items: Record<string, unknown>[] | null;
+  error: string;
   renderItem: (item: Record<string, unknown>, index: number) => ReactNode;
 };
 
 export function CapabilityCard({
   title,
   description,
-  endpoint,
-  dataKey,
   emptyText,
+  items,
+  error,
   renderItem,
 }: Props) {
-  const [items, setItems] = useState<Record<string, unknown>[] | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-
-    getJson<Record<string, unknown>>(endpoint)
-      .then((data) => {
-        if (active) {
-          const values = data[dataKey];
-          setItems(Array.isArray(values) ? values as Record<string, unknown>[] : []);
-        }
-      })
-      .catch(() => {
-        if (active) setError('Unable to load data. Please try again.');
-      });
-
-    return () => { active = false; };
-  }, [dataKey, endpoint]);
-
   return (
     <section className="card h-100">
       <div className="card-body">
